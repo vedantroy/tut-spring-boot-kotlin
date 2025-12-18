@@ -49,4 +49,55 @@ class HttpControllersTests(@Autowired val mockMvc: MockMvc) {
             .andExpect(jsonPath("\$.[0].login").value(johnDoe.login))
             .andExpect(jsonPath("\$.[1].login").value(janeDoe.login))
     }
+
+    @Test
+    fun `Get article by slug returns article`() {
+        val johnDoe = User("johnDoe", "John", "Doe", id = 1L)
+        val authorRef = AggregateReference.to<User, Long>(1L)
+        val article = Article("Lorem", "Lorem", "dolor sit amet", authorRef)
+        every { articleRepository.findBySlug("lorem") } returns article
+        every { userRepository.findById(1L) } returns Optional.of(johnDoe)
+        mockMvc.perform(get("/api/article/lorem").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk)
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("\$.slug").value("lorem"))
+            .andExpect(jsonPath("\$.title").value("Lorem"))
+            .andExpect(jsonPath("\$.author.login").value("johnDoe"))
+    }
+
+    @Test
+    fun `Get article by slug returns 404 when article not found`() {
+        every { articleRepository.findBySlug("nonexistent") } returns null
+        mockMvc.perform(get("/api/article/nonexistent").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `Get article by slug returns 404 when author not found`() {
+        val authorRef = AggregateReference.to<User, Long>(999L)
+        val article = Article("Lorem", "Lorem", "dolor sit amet", authorRef)
+        every { articleRepository.findBySlug("lorem") } returns article
+        every { userRepository.findById(999L) } returns Optional.empty()
+        mockMvc.perform(get("/api/article/lorem").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `Get user by login returns user`() {
+        val johnDoe = User("johnDoe", "John", "Doe")
+        every { userRepository.findByLogin("johnDoe") } returns johnDoe
+        mockMvc.perform(get("/api/user/johnDoe").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk)
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("\$.login").value("johnDoe"))
+            .andExpect(jsonPath("\$.firstname").value("John"))
+            .andExpect(jsonPath("\$.lastname").value("Doe"))
+    }
+
+    @Test
+    fun `Get user by login returns 404 when user not found`() {
+        every { userRepository.findByLogin("nonexistent") } returns null
+        mockMvc.perform(get("/api/user/nonexistent").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound)
+    }
 }
